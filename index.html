@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>和風カフェ · Wafū Café</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700&family=Sawarabi+Mincho&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1008;
+    font-family: 'Noto Serif JP', serif;
+    overflow: hidden;
+    color: #f5e6c8;
+  }
+
+  #canvas-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+  }
+
+  canvas { display: block; }
+
+  /* ── HUD ── */
+  #hud {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Title */
+  #title-overlay {
+    position: absolute;
+    top: 24px; left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    pointer-events: none;
+  }
+  #title-overlay h1 {
+    font-size: 1.1rem;
+    letter-spacing: 0.4em;
+    color: #f5e6c8;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.8);
+    font-weight: 300;
+  }
+  #title-overlay .sub {
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    color: #c8a96e;
+    margin-top: 4px;
+    text-transform: uppercase;
+  }
+
+  /* Controls hint */
+  #controls-hint {
+    position: absolute;
+    bottom: 24px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; gap: 20px;
+    background: rgba(10,6,2,0.65);
+    border: 1px solid rgba(200,169,110,0.25);
+    border-radius: 8px;
+    padding: 10px 20px;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+  }
+  .hint-key {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .key {
+    background: rgba(200,169,110,0.15);
+    border: 1px solid rgba(200,169,110,0.4);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 0.65rem;
+    color: #c8a96e;
+    font-family: monospace;
+  }
+  .hint-key span:last-child {
+    font-size: 0.5rem;
+    color: rgba(245,230,200,0.5);
+    letter-spacing: 0.1em;
+  }
+
+  /* Upload Panel */
+  #panel-toggle {
+    position: absolute;
+    top: 24px; right: 24px;
+    pointer-events: all;
+    cursor: pointer;
+    background: rgba(10,6,2,0.7);
+    border: 1px solid rgba(200,169,110,0.4);
+    border-radius: 8px;
+    padding: 10px 16px;
+    color: #c8a96e;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    transition: all 0.3s;
+    backdrop-filter: blur(6px);
+  }
+  #panel-toggle:hover {
+    background: rgba(200,169,110,0.15);
+    border-color: #c8a96e;
+  }
+
+  #upload-panel {
+    position: absolute;
+    top: 70px; right: 24px;
+    width: 280px;
+    background: rgba(10,6,2,0.9);
+    border: 1px solid rgba(200,169,110,0.3);
+    border-radius: 12px;
+    padding: 20px;
+    pointer-events: all;
+    backdrop-filter: blur(12px);
+    transition: all 0.4s cubic-bezier(0.4,0,0.2,1);
+    transform-origin: top right;
+  }
+  #upload-panel.hidden {
+    opacity: 0;
+    transform: scale(0.9) translateY(-10px);
+    pointer-events: none;
+  }
+
+  #upload-panel h2 {
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: #c8a96e;
+    margin-bottom: 14px;
+    text-align: center;
+    font-weight: 300;
+  }
+
+  .upload-target {
+    border: 1.5px dashed rgba(200,169,110,0.4);
+    border-radius: 8px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin-bottom: 12px;
+    position: relative;
+  }
+  .upload-target:hover, .upload-target.drag-over {
+    border-color: #c8a96e;
+    background: rgba(200,169,110,0.05);
+  }
+  .upload-target input[type=file] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%; height: 100%;
+  }
+  .upload-icon {
+    font-size: 1.6rem;
+    margin-bottom: 6px;
+  }
+  .upload-target p {
+    font-size: 0.6rem;
+    color: rgba(245,230,200,0.5);
+    letter-spacing: 0.1em;
+  }
+  .upload-target p strong {
+    color: #c8a96e;
+    display: block;
+    font-size: 0.65rem;
+    margin-bottom: 2px;
+  }
+
+  .surface-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .surf-btn {
+    background: rgba(200,169,110,0.08);
+    border: 1px solid rgba(200,169,110,0.2);
+    border-radius: 6px;
+    padding: 7px 4px;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 0.58rem;
+    color: rgba(245,230,200,0.7);
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .surf-btn:hover, .surf-btn.active {
+    background: rgba(200,169,110,0.2);
+    border-color: #c8a96e;
+    color: #f5e6c8;
+  }
+
+  #preview-box {
+    width: 100%;
+    height: 80px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(200,169,110,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    color: rgba(245,230,200,0.3);
+    letter-spacing: 0.1em;
+  }
+  #preview-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid rgba(200,169,110,0.15);
+    margin: 12px 0;
+  }
+
+  .info-row {
+    font-size: 0.55rem;
+    color: rgba(245,230,200,0.4);
+    letter-spacing: 0.1em;
+    text-align: center;
+    line-height: 1.7;
+  }
+
+  /* Crosshair */
+  #crosshair {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 16px; height: 16px;
+    pointer-events: none;
+  }
+  #crosshair::before, #crosshair::after {
+    content: '';
+    position: absolute;
+    background: rgba(245,230,200,0.6);
+    border-radius: 2px;
+  }
+  #crosshair::before { width: 2px; height: 100%; top:0; left: 50%; transform: translateX(-50%); }
+  #crosshair::after  { height: 2px; width: 100%; left:0; top: 50%; transform: translateY(-50%); }
+
+  /* Toast */
+  #toast {
+    position: absolute;
+    bottom: 80px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10,6,2,0.85);
+    border: 1px solid rgba(200,169,110,0.4);
+    border-radius: 6px;
+    padding: 8px 18px;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    color: #c8a96e;
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+  }
+  #toast.show { opacity: 1; }
+
+  /* Loading */
+  #loading {
+    position: fixed;
+    inset: 0;
+    background: #0d0802;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: opacity 0.8s;
+  }
+  #loading.fade { opacity: 0; pointer-events: none; }
+  #loading h1 {
+    font-size: 2rem;
+    letter-spacing: 0.5em;
+    color: #c8a96e;
+    font-weight: 300;
+    margin-bottom: 8px;
+  }
+  #loading p {
+    font-size: 0.6rem;
+    letter-spacing: 0.4em;
+    color: rgba(200,169,110,0.4);
+    margin-bottom: 30px;
+  }
+  .load-bar {
+    width: 200px;
+    height: 1px;
+    background: rgba(200,169,110,0.15);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .load-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #c8a96e, #f5e6c8);
+    border-radius: 1px;
+    width: 0%;
+    animation: loadAnim 1.8s ease forwards;
+  }
+  @keyframes loadAnim { to { width: 100%; } }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <h1>和風カフェ</h1>
+  <p>WAFŪ CAFÉ · JAPANESE STYLE</p>
+  <div class="load-bar"><div class="load-fill"></div></div>
+</div>
+
+<div id="canvas-container"></div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+
+  <div id="title-overlay">
+    <h1>和風カフェ</h1>
+    <div class="sub">Interactive 3D Environment</div>
+  </div>
+
+  <button id="panel-toggle">📷 อัปโหลดภาพ</button>
+
+  <div id="upload-panel" class="hidden">
+    <h2>▸ ตกแต่งร้านด้วยรูปภาพ</h2>
+
+    <div class="surface-btns">
+      <button class="surf-btn active" data-target="wall">🖼 กำแพง</button>
+      <button class="surf-btn" data-target="menu">📋 เมนู</button>
+      <button class="surf-btn" data-target="floor">🪵 พื้น</button>
+      <button class="surf-btn" data-target="poster">🎴 โปสเตอร์</button>
+    </div>
+
+    <div class="upload-target" id="drop-zone">
+      <input type="file" id="file-input" accept="image/*">
+      <div class="upload-icon">🍵</div>
+      <p><strong>คลิกหรือลาก</strong>รูปภาพมาวางที่นี่</p>
+      <p>PNG · JPG · WEBP</p>
+    </div>
+
+    <div id="preview-box">ยังไม่มีภาพ</div>
+
+    <hr class="divider">
+    <p class="info-row">
+      เดิน: W A S D / ↑ ↓ ← →<br>
+      มองรอบ: ลาก Mouse<br>
+      คลิก Canvas เพื่อ Lock Mouse
+    </p>
+  </div>
+
+  <div id="controls-hint">
+    <div class="hint-key"><span class="key">W A S D</span><span>เดิน</span></div>
+    <div class="hint-key"><span class="key">Mouse</span><span>มองรอบ</span></div>
+    <div class="hint-key"><span class="key">Click</span><span>Lock</span></div>
+    <div class="hint-key"><span class="key">ESC</span><span>ปลด</span></div>
+  </div>
+
+  <div id="toast">ใช้งาน Mouse Lock แล้ว</div>
+</div>
+
+<!-- Three.js r128 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+// ══════════════════════════════════════════════
+//  TEXTURE FACTORY  (Canvas API)
+// ══════════════════════════════════════════════
+function makeCanvas(w,h,fn){
+  const c=document.createElement('canvas');
+  c.width=w; c.height=h;
+  fn(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);
+  return t;
+}
+
+// Wood plank texture
+function woodTex(w=512,h=512,dark=false){
+  return makeCanvas(w,h,(ctx,W,H)=>{
+    const base=dark?'#3d2b1a':'#7a5533';
+    const grain=dark?'#2e1f0f':'#6b4727';
+    ctx.fillStyle=base; ctx.fillRect(0,0,W,H);
+    for(let i=0;i<40;i++){
+      ctx.strokeStyle=grain;
+      ctx.lineWidth=Math.random()*2+0.5;
+      ctx.globalAlpha=0.3+Math.random()*0.3;
+      ctx.beginPath();
+      const y=Math.random()*H;
+      ctx.moveTo(0,y);
+      for(let x=0;x<=W;x+=20){
+        ctx.lineTo(x,y+(Math.random()-0.5)*4);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    // plank lines
+    for(let y=0;y<H;y+=H/6){
+      ctx.strokeStyle='rgba(0,0,0,0.25)';
+      ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    }
+  });
+}
+
+// Tatami mat texture
+function tatamiTex(){
+  return makeCanvas(512,512,(ctx,W,H)=>{
+    ctx.fillStyle='#c8b878'; ctx.fillRect(0,0,W,H);
+    const lineColor='rgba(160,140,80,0.4)';
+    const step=16;
+    for(let x=0;x<W;x+=step){
+      for(let y=0;y<H;y+=step){
+        const even=(Math.floor(x/step)+Math.floor(y/step))%2===0;
+        ctx.strokeStyle=even?'rgba(180,160,90,0.5)':'rgba(140,120,60,0.5)';
+        ctx.lineWidth=0.5;
+        if(even){
+          ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+step,y+step); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.moveTo(x+step,y); ctx.lineTo(x,y+step); ctx.stroke();
+        }
+      }
+    }
+    // grid
+    for(let x=0;x<W;x+=step){ ctx.strokeStyle=lineColor; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for(let y=0;y<H;y+=step){ ctx.strokeStyle=lineColor; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  });
+}
+
+// Washi paper wall texture
+function washiTex(){
+  return makeCanvas(512,512,(ctx,W,H)=>{
+    ctx.fillStyle='#f0e8d0'; ctx.fillRect(0,0,W,H);
+    for(let i=0;i<3000;i++){
+      ctx.fillStyle=`rgba(${160+Math.random()*40},${140+Math.random()*30},${90+Math.random()*30},${0.05+Math.random()*0.08})`;
+      ctx.fillRect(Math.random()*W,Math.random()*H,Math.random()*6+1,Math.random()*2+0.5);
+    }
+    // shoji grid pattern
+    ctx.strokeStyle='rgba(180,160,110,0.3)';
+    ctx.lineWidth=1;
+    const gx=64,gy=80;
+    for(let x=0;x<=W;x+=gx){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for(let y=0;y<=H;y+=gy){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  });
+}
+
+// Ceiling texture
+function ceilingTex(){
+  return makeCanvas(256,256,(ctx,W,H)=>{
+    ctx.fillStyle='#2a1e12'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(200,160,80,0.2)';
+    ctx.lineWidth=2;
+    const step=32;
+    for(let x=0;x<W;x+=step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for(let y=0;y<H;y+=step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  });
+}
+
+// Menu board texture
+function menuTex(){
+  return makeCanvas(512,768,(ctx,W,H)=>{
+    // bg
+    ctx.fillStyle='#1a0f05'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(200,169,110,0.4)'; ctx.lineWidth=3;
+    ctx.strokeRect(10,10,W-20,H-20);
+    ctx.strokeStyle='rgba(200,169,110,0.2)'; ctx.lineWidth=1;
+    ctx.strokeRect(20,20,W-40,H-40);
+
+    // title
+    ctx.fillStyle='#c8a96e';
+    ctx.font='bold 48px serif'; ctx.textAlign='center';
+    ctx.fillText('メニュー',W/2,80);
+    ctx.font='20px serif'; ctx.fillStyle='rgba(200,169,110,0.6)';
+    ctx.fillText('MENU',W/2,110);
+
+    ctx.strokeStyle='rgba(200,169,110,0.3)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(60,125); ctx.lineTo(W-60,125); ctx.stroke();
+
+    const items=[
+      ['抹茶ラテ','Matcha Latte','฿160'],
+      ['コーヒー','Coffee Blend','฿120'],
+      ['ほうじ茶','Hojicha','฿130'],
+      ['わらびもち','Warabi Mochi','฿90'],
+      ['どら焼き','Dorayaki','฿85'],
+      ['パンケーキ','Pancake','฿150'],
+    ];
+
+    items.forEach((item,i)=>{
+      const y=170+i*88;
+      ctx.fillStyle='rgba(200,169,110,0.06)';
+      ctx.fillRect(40,y-30,W-80,76);
+
+      ctx.fillStyle='#f0e0c0';
+      ctx.font='bold 28px serif'; ctx.textAlign='left';
+      ctx.fillText(item[0],60,y+6);
+
+      ctx.fillStyle='rgba(200,169,110,0.55)';
+      ctx.font='16px serif';
+      ctx.fillText(item[1],60,y+30);
+
+      ctx.fillStyle='#c8a96e';
+      ctx.font='bold 24px serif'; ctx.textAlign='right';
+      ctx.fillText(item[2],W-60,y+10);
+
+      ctx.strokeStyle='rgba(200,169,110,0.15)'; ctx.lineWidth=0.5;
+      ctx.beginPath(); ctx.moveTo(40,y+48); ctx.lineTo(W-40,y+48); ctx.stroke();
+    });
+  });
+}
+
+// Decorative poster texture
+function posterTex(){
+  return makeCanvas(256,384,(ctx,W,H)=>{
+    const g=ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#1a0a00'); g.addColorStop(1,'#0d0500');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+    // decorative circle
+    ctx.strokeStyle='rgba(200,169,110,0.5)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(W/2,H/2-30,80,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W/2,H/2-30,60,0,Math.PI*2); ctx.stroke();
+
+    // japanese characters
+    ctx.fillStyle='#c8a96e';
+    ctx.font='bold 64px serif'; ctx.textAlign='center';
+    ctx.fillText('珈',W/2,H/2-10);
+    ctx.font='bold 32px serif';
+    ctx.fillText('琲',W/2,H/2+32);
+
+    ctx.font='14px serif'; ctx.fillStyle='rgba(200,169,110,0.5)';
+    ctx.fillText('JAPANESE CAFÉ',W/2,H/2+90);
+
+    ctx.strokeStyle='rgba(200,169,110,0.25)'; ctx.lineWidth=1;
+    ctx.strokeRect(12,12,W-24,H-24);
+  });
+}
+
+// Lamp texture (warm)
+function lampTex(){
+  return makeCanvas(128,128,(ctx,W,H)=>{
+    const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2);
+    g.addColorStop(0,'#fff8e0'); g.addColorStop(0.4,'#ffcc66'); g.addColorStop(1,'rgba(180,100,20,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  });
+}
+
+// Counter top
+function counterTex(){
+  return makeCanvas(512,128,(ctx,W,H)=>{
+    ctx.fillStyle='#5a3a20'; ctx.fillRect(0,0,W,H);
+    for(let i=0;i<20;i++){
+      ctx.strokeStyle='rgba(80,50,20,0.4)';
+      ctx.lineWidth=Math.random()*3+1;
+      ctx.globalAlpha=0.4;
+      ctx.beginPath();
+      const y=Math.random()*H;
+      ctx.moveTo(0,y); ctx.lineTo(W,y+(Math.random()-0.5)*10); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    ctx.fillStyle='rgba(255,255,255,0.08)';
+    ctx.fillRect(0,0,W,6);
+  });
+}
+
+// Coffee cup texture (side)
+function cupTex(){
+  return makeCanvas(128,128,(ctx,W,H)=>{
+    ctx.fillStyle='#f5f0e8'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(180,150,100,0.4)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(W/2,H/2,30,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle='#5c3a1e';
+    ctx.font='bold 22px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('和',W/2,H/2);
+  });
+}
+
+// Bamboo texture
+function bambooTex(){
+  return makeCanvas(64,256,(ctx,W,H)=>{
+    ctx.fillStyle='#5a7a3a'; ctx.fillRect(0,0,W,H);
+    for(let y=0;y<H;y+=40){
+      ctx.strokeStyle='rgba(40,60,20,0.6)'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    }
+    for(let i=0;i<8;i++){
+      ctx.strokeStyle='rgba(100,140,60,0.3)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(i*9,0); ctx.lineTo(i*9,H); ctx.stroke();
+    }
+  });
+}
+
+// ══════════════════════════════════════════════
+//  SCENE SETUP
+// ══════════════════════════════════════════════
+const container = document.getElementById('canvas-container');
+const W = window.innerWidth, H = window.innerHeight;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0802);
+scene.fog = new THREE.Fog(0x1a0d05, 8, 22);
+
+const camera = new THREE.PerspectiveCamera(75, W/H, 0.05, 50);
+camera.position.set(0, 1.65, 3);
+
+// ── Textures ──
+const texWood       = woodTex(512,512,false);
+const texDarkWood   = woodTex(512,512,true);
+const texTatami     = tatamiTex();
+const texWashi      = washiTex();
+const texCeiling    = ceilingTex();
+const texMenu       = menuTex();
+const texPoster     = posterTex();
+const texCounter    = counterTex();
+const texCup        = cupTex();
+const texBamboo     = bambooTex();
+
+[texWood,texDarkWood,texTatami,texWashi,texCeiling,texCounter,texBamboo].forEach(t=>{
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+});
+texWood.repeat.set(4,4);
+texDarkWood.repeat.set(3,3);
+texTatami.repeat.set(5,5);
+texWashi.repeat.set(2,3);
+texCeiling.repeat.set(4,4);
+texCounter.repeat.set(3,1);
+texBamboo.repeat.set(1,4);
+
+// Helper: box mesh
+function box(w,h,d,mat,cast=true,recv=true){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.castShadow=cast; m.receiveShadow=recv;
+  return m;
+}
+function mat(col,map,rough=0.8,metal=0){
+  return new THREE.MeshStandardMaterial({color:col,map:map||null,roughness:rough,metalness:metal});
+}
+
+// ══ ROOM ══
+const roomW=14, roomH=4, roomD=14;
+
+// Floor (tatami)
+const floor=box(roomW,0.1,roomD,mat(0xffffff,texTatami,0.9),false,true);
+floor.position.y=-0.05; scene.add(floor);
+
+// Ceiling
+const ceiling=box(roomW,0.12,roomD,mat(0xffffff,texCeiling,0.95),false,false);
+ceiling.position.y=roomH; scene.add(ceiling);
+
+// Walls
+const wallMat=mat(0xffffff,texWashi,0.85);
+// back wall
+const wallBack=box(roomW,roomH,0.12,wallMat,false,true);
+wallBack.position.set(0,roomH/2,-roomD/2); scene.add(wallBack);
+// front wall (with gap)
+const wallFrontL=box(4,roomH,0.12,wallMat,false,true);
+wallFrontL.position.set(-5,roomH/2,roomD/2); scene.add(wallFrontL);
+const wallFrontR=box(4,roomH,0.12,wallMat,false,true);
+wallFrontR.position.set(5,roomH/2,roomD/2); scene.add(wallFrontR);
+// left wall
+const wallLeft=box(0.12,roomH,roomD,wallMat,false,true);
+wallLeft.position.set(-roomW/2,roomH/2,0); scene.add(wallLeft);
+// right wall
+const wallRight=box(0.12,roomH,roomD,wallMat,false,true);
+wallRight.position.set(roomW/2,roomH/2,0); scene.add(wallRight);
+
+// Wooden baseboards
+function baseboard(w,d,px,pz,ry){
+  const m=box(w,0.18,d,mat(0x4a2e10,texDarkWood,0.7));
+  m.position.set(px,0.09,pz); m.rotation.y=ry||0; scene.add(m);
+}
+baseboard(roomW,0.12,0,-roomD/2+0.06);
+baseboard(roomW,0.12,0, roomD/2-0.06);
+baseboard(0.12,roomD,-roomW/2+0.06,0,Math.PI/2);
+baseboard(0.12,roomD, roomW/2-0.06,0,Math.PI/2);
+
+// Ceiling beams
+for(let x=-4;x<=4;x+=4){
+  const beam=box(0.2,0.18,roomD,mat(0x3a2010,texDarkWood,0.8));
+  beam.position.set(x,roomH-0.09,0); scene.add(beam);
+}
+
+// ══ LIGHTING ══
+scene.add(new THREE.AmbientLight(0x4a2e10,0.5));
+
+// Warm ceiling pendants
+function addPendant(x,z){
+  const g=new THREE.Group();
+
+  // cord
+  const cord=box(0.03,0.8,0.03,new THREE.MeshStandardMaterial({color:0x1a0a00}));
+  cord.position.y=-0.4; g.add(cord);
+
+  // shade
+  const shade=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22,0.12,0.28,12,1,true),
+    new THREE.MeshStandardMaterial({color:0xb87820,side:THREE.DoubleSide,roughness:0.7})
+  );
+  shade.position.y=-0.94; g.add(shade);
+
+  // bulb glow
+  const bulb=new THREE.PointLight(0xffcc66,2.0,6,2);
+  bulb.position.y=-0.95; g.add(bulb);
+  bulb.castShadow=true;
+  bulb.shadow.mapSize.set(256,256);
+
+  // inner glow sphere
+  const inner=new THREE.Mesh(
+    new THREE.SphereGeometry(0.06,8,8),
+    new THREE.MeshBasicMaterial({color:0xfff0a0})
+  );
+  inner.position.y=-0.95; g.add(inner);
+
+  g.position.set(x,roomH,z);
+  scene.add(g);
+}
+addPendant(-3,0); addPendant(3,0);
+addPendant(-3,-3); addPendant(3,-3);
+addPendant(0,2);
+
+// Window light (right wall)
+const winLight=new THREE.RectAreaLight(0x8ab4cc,3,2.4,1.8);
+winLight.position.set(roomW/2-0.2,2.2,1);
+winLight.rotation.y=-Math.PI/2;
+scene.add(winLight);
+
+// ══ COUNTER ══
+const counterG=new THREE.Group();
+// main counter body
+const cbody=box(5,1.0,1.2,mat(0x3a2010,texDarkWood,0.7));
+cbody.position.set(0,0.5,0); counterG.add(cbody);
+// counter top
+const ctop=box(5.1,0.08,1.3,mat(0x6a4020,texCounter,0.4,0.1));
+ctop.position.set(0,1.02,0); counterG.add(ctop);
+// shelves behind
+for(let y=0;y<3;y++){
+  const shelf=box(4.5,0.06,0.5,mat(0x4a2e10,texDarkWood,0.7));
+  shelf.position.set(0,1.4+y*0.65,-0.3); counterG.add(shelf);
+}
+counterG.position.set(0,0,-5.5);
+scene.add(counterG);
+
+// Coffee machine (on counter)
+const coffeeG=new THREE.Group();
+const cmBody=box(0.7,0.8,0.5,mat(0x222222,null,0.3,0.8));
+cmBody.position.y=0.4; coffeeG.add(cmBody);
+const cmTop=box(0.72,0.1,0.52,mat(0x333333,null,0.2,0.9));
+cmTop.position.y=0.85; coffeeG.add(cmTop);
+const cmKnob=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.15,8),mat(0xaa8822,null,0.3,0.7));
+cmKnob.position.set(0.2,0.55,0.28); coffeeG.add(cmKnob);
+const cmSpout=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.03,0.3,8),mat(0x555555,null,0.4,0.5));
+cmSpout.position.set(-0.15,0.5,0.28); cmSpout.rotation.x=Math.PI/6; coffeeG.add(cmSpout);
+coffeeG.position.set(-1.5,1.02,-5.5); scene.add(coffeeG);
+
+// Coffee cups on counter
+function addCup(x,z){
+  const g=new THREE.Group();
+  const cup=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.055,0.1,12),mat(0xfff5e0,texCup,0.6));
+  cup.position.y=0.05; g.add(cup);
+  const saucer=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.09,0.02,12),mat(0xfff5e0,null,0.6));
+  saucer.position.y=0; g.add(saucer);
+  const coffee=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.065,0.01,12),new THREE.MeshStandardMaterial({color:0x3a1a08,roughness:0.3}));
+  coffee.position.y=0.096; g.add(coffee);
+  g.position.set(x,1.04,z); scene.add(g);
+}
+addCup(0.5,-5.1); addCup(0.9,-5.1); addCup(1.3,-5.1);
+
+// ══ TABLES ══
+function addTable(x,z){
+  const g=new THREE.Group();
+  // tabletop
+  const top=box(1.4,0.06,0.9,mat(0x7a5533,texWood,0.5));
+  top.position.y=0.76; g.add(top);
+  // legs
+  [[-0.6,0.38,-0.35],[0.6,0.38,-0.35],[-0.6,0.38,0.35],[0.6,0.38,0.35]].forEach(([lx,ly,lz])=>{
+    const leg=box(0.07,0.76,0.07,mat(0x3a2010,texDarkWood,0.7));
+    leg.position.set(lx,ly,lz); g.add(leg);
+  });
+  g.position.set(x,0,z); scene.add(g);
+  return g;
+}
+addTable(-3.5,1); addTable(3.5,1);
+addTable(-3.5,-2); addTable(3.5,-2);
+addTable(0,-1);
+
+// ══ CHAIRS (simple stool style) ══
+function addChair(x,z,ry){
+  const g=new THREE.Group();
+  const seat=box(0.55,0.05,0.5,mat(0x6a3d10,texWood,0.6));
+  seat.position.y=0.55; g.add(seat);
+  const cushion=box(0.5,0.06,0.45,new THREE.MeshStandardMaterial({color:0x8b4513,roughness:0.9}));
+  cushion.position.y=0.6; g.add(cushion);
+  [[-0.2,0.275,-0.2],[0.2,0.275,-0.2],[-0.2,0.275,0.2],[0.2,0.275,0.2]].forEach(([lx,ly,lz])=>{
+    const l=box(0.05,0.55,0.05,mat(0x3a2010,null,0.7));
+    l.position.set(lx,ly,lz); g.add(l);
+  });
+  // backrest
+  const back=box(0.5,0.38,0.04,mat(0x5a3010,texWood,0.65));
+  back.position.set(0,0.79,-0.23); g.add(back);
+  const bbar=box(0.5,0.04,0.04,mat(0x3a2010,null,0.7));
+  bbar.position.set(0,0.63,-0.23); g.add(bbar);
+
+  g.position.set(x,0,z); g.rotation.y=ry||0; scene.add(g);
+}
+addChair(-3.0,0.6,0.2); addChair(-4.0,0.6,-0.2);
+addChair(3.0,0.6,-0.2); addChair(4.0,0.6,0.2);
+addChair(-3.0,-1.7,0.1); addChair(-4.0,-1.7,-0.1);
+addChair(3.0,-1.7,-0.1); addChair(4.0,-1.7,0.1);
+addChair(-0.6,-0.7,0.3); addChair(0.6,-0.7,-0.3);
+
+// ══ MENU BOARD ══
+const menuPlane=new THREE.Mesh(
+  new THREE.PlaneGeometry(2.2,3.3),
+  new THREE.MeshStandardMaterial({map:texMenu,roughness:0.7})
+);
+menuPlane.position.set(-2,2,-6.9);
+menuPlane.name='menu';
+scene.add(menuPlane);
+
+// frame
+const menuFrame=box(2.3,3.4,0.08,mat(0x2a1505,texDarkWood,0.8));
+menuFrame.position.set(-2,2,-6.95); scene.add(menuFrame);
+
+// ══ POSTERS ══
+const posterMats=['poster'];
+const posterMesh=new THREE.Mesh(
+  new THREE.PlaneGeometry(1.1,1.65),
+  new THREE.MeshStandardMaterial({map:texPoster,roughness:0.8})
+);
+posterMesh.position.set(2.5,2.2,-6.9);
+posterMesh.name='poster';
+scene.add(posterMesh);
+const pFrame=box(1.2,1.75,0.06,mat(0x1a0a00,null,0.9));
+pFrame.position.set(2.5,2.2,-6.95); scene.add(pFrame);
+
+// Second poster on left wall
+const poster2=new THREE.Mesh(
+  new THREE.PlaneGeometry(1.0,1.5),
+  new THREE.MeshStandardMaterial({map:texPoster,roughness:0.8})
+);
+poster2.position.set(-6.9,2.2,0);
+poster2.rotation.y=Math.PI/2;
+scene.add(poster2);
+const pFrame2=box(0.06,1.6,1.1,mat(0x1a0a00,null,0.9));
+pFrame2.position.set(-6.94,2.2,0); scene.add(pFrame2);
+
+// ══ WALL IMAGE (right wall) ══
+const wallImageMesh=new THREE.Mesh(
+  new THREE.PlaneGeometry(3.0,2.0),
+  new THREE.MeshStandardMaterial({map:makeCanvas(512,342,(ctx,W,H)=>{
+    ctx.fillStyle='#2a1a0a'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(200,169,110,0.3)'; ctx.font='60px serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('写真をここに',W/2,H/2);
+  }),roughness:0.7})
+);
+wallImageMesh.position.set(6.9,2.2,1);
+wallImageMesh.rotation.y=-Math.PI/2;
+wallImageMesh.name='wall';
+scene.add(wallImageMesh);
+const wiFrame=box(0.06,2.1,3.1,mat(0x2a1005,texDarkWood,0.8));
+wiFrame.position.set(6.94,2.2,1); scene.add(wiFrame);
+
+// ══ SHOJI SCREEN (sliding panels) ══
+function shojiPanel(x,z,ry){
+  const g=new THREE.Group();
+  const frame=box(1.4,2.4,0.06,mat(0x4a2e10,null,0.7));
+  frame.position.y=1.2; g.add(frame);
+  const paper=new THREE.Mesh(
+    new THREE.PlaneGeometry(1.2,2.2),
+    new THREE.MeshStandardMaterial({color:0xf5edd5,transparent:true,opacity:0.85,roughness:1,side:THREE.DoubleSide})
+  );
+  paper.position.y=1.2; g.add(paper);
+  // grid
+  for(let gx=-0.45;gx<=0.45;gx+=0.3){
+    const b=box(0.03,2.1,0.04,mat(0x3a2010,null,0.9));
+    b.position.set(gx,1.2,0.02); g.add(b);
+  }
+  for(let gy=0;gy<=2;gy+=0.35){
+    const b=box(1.1,0.03,0.04,mat(0x3a2010,null,0.9));
+    b.position.set(0,0.18+gy,0.02); g.add(b);
+  }
+  g.position.set(x,0,z); g.rotation.y=ry||0; scene.add(g);
+}
+shojiPanel(-4.5,2,0); shojiPanel(-4.5,-1,0);
+shojiPanel(4.5,2,0);  shojiPanel(4.5,-1,0);
+
+// ══ BAMBOO DECORATION ══
+function bambooStalk(x,z,h){
+  const bm=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04,0.05,h,8),
+    new THREE.MeshStandardMaterial({map:texBamboo,roughness:0.8})
+  );
+  bm.position.set(x,h/2,z); scene.add(bm);
+}
+bambooStalk(-6.6,3.5,2.5);
+bambooStalk(-6.4,3.3,2.0);
+bambooStalk(-6.7,3.2,3.0);
+bambooStalk(6.6,3.5,2.5);
+bambooStalk(6.4,3.3,2.2);
+
+// ══ SHELF ITEMS (vases etc.) ══
+function vase(x,y,z){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06,0.08,0.22,12),
+    mat(0x3a6040,null,0.6)
+  );
+  body.position.y=0.11; g.add(body);
+  const neck=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03,0.055,0.1,12),
+    mat(0x3a6040,null,0.6)
+  );
+  neck.position.y=0.27; g.add(neck);
+  g.position.set(x,y,z); scene.add(g);
+}
+vase(-1.5,1.42,-5.4); vase(-0.5,1.42,-5.4); vase(0.5,2.07,-5.4); vase(1.5,2.07,-5.4);
+
+// ══ LANTERN ══
+function hangingLantern(x,y,z){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15,0.15,0.35,8,1,true),
+    new THREE.MeshStandardMaterial({color:0xcc2200,side:THREE.DoubleSide,transparent:true,opacity:0.75})
+  );
+  g.add(body);
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.05,8),mat(0x660000,null,0.8));
+  top.position.y=0.2; g.add(top);
+  const bot=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.05,8),mat(0x660000,null,0.8));
+  bot.position.y=-0.2; g.add(bot);
+  const glow=new THREE.PointLight(0xff6622,1.2,3,2);
+  glow.position.y=0; g.add(glow);
+  const inner=new THREE.Mesh(new THREE.SphereGeometry(0.05,6,6),new THREE.MeshBasicMaterial({color:0xffaa44}));
+  g.add(inner);
+  g.position.set(x,y,z); scene.add(g);
+}
+hangingLantern(-5.5,3.2,-4);
+hangingLantern(5.5,3.2,-4);
+hangingLantern(0,3.2,1.5);
+
+// ══ WINDOW (right wall) ══
+const winBg=new THREE.Mesh(
+  new THREE.PlaneGeometry(2.5,1.9),
+  new THREE.MeshBasicMaterial({
+    map:makeCanvas(512,384,(ctx,W,H)=>{
+      const g=ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#a8c8e8'); g.addColorStop(0.6,'#d0e8f8'); g.addColorStop(1,'#e8f4ff');
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+      // clouds
+      ctx.fillStyle='rgba(255,255,255,0.6)';
+      ctx.beginPath(); ctx.arc(100,80,40,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(140,70,50,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(180,85,35,0,Math.PI*2); ctx.fill();
+      // distant tree
+      ctx.fillStyle='rgba(40,80,40,0.5)';
+      ctx.fillRect(300,150,20,200);
+      ctx.beginPath(); ctx.arc(310,140,50,0,Math.PI*2); ctx.fill();
+    })
+  })
+);
+winBg.position.set(6.88,2.2,-3);
+winBg.rotation.y=-Math.PI/2;
+scene.add(winBg);
+
+// Window frame
+const winFrame=box(0.1,2.0,2.6,mat(0x3a2010,texDarkWood,0.7));
+winFrame.position.set(6.94,2.2,-3); scene.add(winFrame);
+// cross bars
+const wb1=box(0.08,2.0,0.08,mat(0x2a1510,null,0.8));
+wb1.position.set(6.92,2.2,-3); scene.add(wb1);
+const wb2=box(0.08,0.08,2.6,mat(0x2a1510,null,0.8));
+wb2.position.set(6.92,2.2,-3); scene.add(wb2);
+
+// ══════════════════════════════════════════════
+//  PLAYER CONTROLS
+// ══════════════════════════════════════════════
+const keys={};
+document.addEventListener('keydown',e=>{ keys[e.code]=true; });
+document.addEventListener('keyup',  e=>{ keys[e.code]=false; });
+
+let pitch=0, yaw=0;
+let locked=false;
+
+renderer.domElement.addEventListener('click',()=>{
+  if(!locked) renderer.domElement.requestPointerLock();
+});
+
+document.addEventListener('pointerlockchange',()=>{
+  locked=document.pointerLockElement===renderer.domElement;
+  showToast(locked ? '🔒 Mouse Lock เปิดใช้งาน' : '🔓 Mouse ปลดล็อกแล้ว');
+});
+
+document.addEventListener('mousemove',e=>{
+  if(!locked) return;
+  yaw   -= e.movementX * 0.002;
+  pitch -= e.movementY * 0.002;
+  pitch = Math.max(-Math.PI/2.4, Math.min(Math.PI/2.4, pitch));
+});
+
+// ══════════════════════════════════════════════
+//  PANEL UI
+// ══════════════════════════════════════════════
+const panelToggle   = document.getElementById('panel-toggle');
+const uploadPanel   = document.getElementById('upload-panel');
+const fileInput     = document.getElementById('file-input');
+const dropZone      = document.getElementById('drop-zone');
+const previewBox    = document.getElementById('preview-box');
+const surfBtns      = document.querySelectorAll('.surf-btn');
+let   activeTarget  = 'wall';
+
+panelToggle.addEventListener('click',()=>{
+  uploadPanel.classList.toggle('hidden');
+});
+
+surfBtns.forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    surfBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTarget=btn.dataset.target;
+  });
+});
+
+// Image upload
+function applyImageToSurface(url){
+  const img=new Image();
+  img.onload=()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=img.width; canvas.height=img.height;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(img,0,0);
+    const tex=new THREE.CanvasTexture(canvas);
+    tex.needsUpdate=true;
+
+    const matNew=new THREE.MeshStandardMaterial({map:tex,roughness:0.7});
+
+    if(activeTarget==='wall'){
+      wallImageMesh.material=matNew;
+    } else if(activeTarget==='menu'){
+      menuPlane.material=matNew;
+    } else if(activeTarget==='floor'){
+      tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+      tex.repeat.set(4,4);
+      floor.material=new THREE.MeshStandardMaterial({map:tex,roughness:0.9});
+    } else if(activeTarget==='poster'){
+      posterMesh.material=matNew;
+      poster2.material=matNew;
+    }
+
+    // preview
+    previewBox.innerHTML='';
+    const pi=document.createElement('img');
+    pi.src=url; previewBox.appendChild(pi);
+    showToast('✓ อัปโหลดสำเร็จ');
+  };
+  img.src=url;
+}
+
+fileInput.addEventListener('change',e=>{
+  const f=e.target.files[0];
+  if(!f) return;
+  const url=URL.createObjectURL(f);
+  applyImageToSurface(url);
+});
+
+dropZone.addEventListener('dragover',e=>{ e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop',e=>{
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f=e.dataTransfer.files[0];
+  if(f && f.type.startsWith('image/')){
+    const url=URL.createObjectURL(f);
+    applyImageToSurface(url);
+  }
+});
+
+// ══════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════
+let toastTimer;
+const toastEl=document.getElementById('toast');
+function showToast(msg){
+  toastEl.textContent=msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2200);
+}
+
+// ══════════════════════════════════════════════
+//  GAME LOOP
+// ══════════════════════════════════════════════
+const clock=new THREE.Clock();
+const vel=new THREE.Vector3();
+const SPEED=3.5;
+const BOUNDS=5.5;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+
+  // Camera rotation
+  camera.rotation.order='YXZ';
+  camera.rotation.y=yaw;
+  camera.rotation.x=pitch;
+
+  // Movement
+  const dir=new THREE.Vector3();
+  if(keys['KeyW']||keys['ArrowUp'])    dir.z-=1;
+  if(keys['KeyS']||keys['ArrowDown'])  dir.z+=1;
+  if(keys['KeyA']||keys['ArrowLeft'])  dir.x-=1;
+  if(keys['KeyD']||keys['ArrowRight']) dir.x+=1;
+
+  if(dir.lengthSq()>0){
+    dir.normalize();
+    // rotate dir by yaw
+    const move=dir.applyEuler(new THREE.Euler(0,yaw,0));
+    camera.position.addScaledVector(move, SPEED*dt);
+  }
+
+  // Boundary clamp
+  camera.position.x=Math.max(-BOUNDS, Math.min(BOUNDS, camera.position.x));
+  camera.position.z=Math.max(-BOUNDS, Math.min(BOUNDS, camera.position.z));
+  camera.position.y=1.65; // fixed height
+
+  // subtle lantern flicker
+  const t=clock.elapsedTime;
+  scene.traverse(obj=>{
+    if(obj.isPointLight && obj.intensity < 1.5){
+      obj.intensity=1.0+Math.sin(t*3.7+obj.position.x)*0.15;
+    }
+  });
+
+  renderer.render(scene,camera);
+}
+animate();
+
+// Resize
+window.addEventListener('resize',()=>{
+  const w=window.innerWidth, h=window.innerHeight;
+  camera.aspect=w/h; camera.updateProjectionMatrix();
+  renderer.setSize(w,h);
+});
+
+// Loading fade
+setTimeout(()=>{
+  document.getElementById('loading').classList.add('fade');
+  setTimeout(()=>document.getElementById('loading').remove(),900);
+  showToast('ยินดีต้อนรับสู่ 和風カフェ 🍵');
+},2000);
+</script>
+</body>
+</html>
